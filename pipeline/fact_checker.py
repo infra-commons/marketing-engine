@@ -29,12 +29,11 @@ Usage:
 
 import argparse
 import json
-import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import anthropic
+import anthropic  # noqa: F401 — re-exported for test monkeypatching
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from pipeline.brand_loader import DEFAULT_BRAND, load_brand
