@@ -203,11 +203,15 @@ def check(
     Returns:
         FactCheckResult with passed, flags (hard errors), warnings.
     """
-    key = api_key or os.environ.get("CB_ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_API_KEY", "")
-    if not key:
-        raise EnvironmentError("CB_ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY) not set — cannot run fact checker.")
+    from pipeline.anthropic_client import build_anthropic_client, resolve_anthropic_credential
 
-    client = anthropic.Anthropic(api_key=key)
+    key = resolve_anthropic_credential(api_key)
+    if not key:
+        raise EnvironmentError(
+            "FOUNDRY_BEARER_TOKEN / CB_ANTHROPIC_API_KEY / ANTHROPIC_API_KEY not set — cannot run fact checker."
+        )
+
+    client = build_anthropic_client(key)
     prompt = _build_prompt(draft, brief, existing_articles or [])
 
     with client.messages.stream(
@@ -282,9 +286,11 @@ def main() -> int:
             except OSError:
                 print(f"  ⚠  Could not read existing article: {p}", file=sys.stderr)
 
-    api_key = os.environ.get("CB_ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_API_KEY", "")
+    from pipeline.anthropic_client import resolve_anthropic_credential
+
+    api_key = resolve_anthropic_credential()
     if not api_key:
-        print("❌  CB_ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY) not set.", file=sys.stderr)
+        print("❌  FOUNDRY_BEARER_TOKEN / CB_ANTHROPIC_API_KEY / ANTHROPIC_API_KEY not set.", file=sys.stderr)
         return 1
 
     print(f"\n🔎  Fact-checking {draft_path.name} against {brief_path.name}...")

@@ -340,9 +340,9 @@ class TruncatedResponseError(RuntimeError):
 
 
 def _call_claude(prompt: str, api_key: str, max_tokens: int = MAX_TOKENS) -> str:
-    import anthropic
+    from pipeline.anthropic_client import build_anthropic_client
 
-    client = anthropic.Anthropic(api_key=api_key)
+    client = build_anthropic_client(api_key)
     resp = client.messages.create(
         model=MODEL,
         max_tokens=max_tokens,
@@ -466,11 +466,11 @@ def select_and_write(
     except ValueError as e:
         print(f"❌  Invalid editorial config in brand.yaml: {e}", file=sys.stderr)
         sys.exit(4)
-    # CB_ANTHROPIC_API_KEY takes precedence when set — it bills the subscription; the
-    # plain name bills the Anthropic API directly. Same precedence as fact_checker.py.
-    api_key = os.environ.get("CB_ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
+    from pipeline.anthropic_client import resolve_anthropic_credential
+
+    api_key = resolve_anthropic_credential()
     if not api_key:
-        print("❌  CB_ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY) not set — cannot synthesize a brief.", file=sys.stderr)
+        print("❌  FOUNDRY_BEARER_TOKEN / CB_ANTHROPIC_API_KEY / ANTHROPIC_API_KEY not set — cannot synthesize a brief.", file=sys.stderr)
         sys.exit(1)
 
     candidates: list[dict] = []
