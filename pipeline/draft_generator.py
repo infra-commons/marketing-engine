@@ -432,19 +432,21 @@ def generate(
         print(f"    Close:   {phrases['close'][:60]}...")
 
     # ── Check API key ────────────────────────────────────────────────────────
-    # CB_ANTHROPIC_API_KEY takes precedence when set — it bills the subscription; the
-    # plain name bills the Anthropic API directly. Same precedence as fact_checker.py.
-    api_key = os.environ.get("CB_ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
+    # Precedence: FOUNDRY_BEARER_TOKEN (Azure AI Foundry OIDC) -> CB_ANTHROPIC_API_KEY
+    # -> ANTHROPIC_API_KEY. Same precedence as fact_checker.py and topic_selector.py.
+    from pipeline.anthropic_client import build_anthropic_client, resolve_anthropic_credential
+
+    api_key = resolve_anthropic_credential()
     if not api_key:
         print(
-            "\n❌  CB_ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY) not set.\n"
+            "\n❌  FOUNDRY_BEARER_TOKEN / CB_ANTHROPIC_API_KEY / ANTHROPIC_API_KEY not set.\n"
             "    Export it before running:\n"
             "    export ANTHROPIC_API_KEY=sk-ant-...\n",
             file=sys.stderr,
         )
         sys.exit(1)
 
-    client = anthropic.Anthropic(api_key=api_key)
+    client = build_anthropic_client(api_key)
 
     # ── Build prompts ────────────────────────────────────────────────────────
     system_prompt = _build_system_prompt(brand_cfg)
