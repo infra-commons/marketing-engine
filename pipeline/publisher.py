@@ -965,6 +965,8 @@ def git_push_site(site_path: Path, slug: str, brand_cfg: BrandConfig, dry_run: b
     """Commit article to the publish branch, open a PR with auto-merge, and return only
     once that PR has MERGED (raises PublishNotMerged otherwise).
 
+    A brand with workflow.merge_wait_seconds: 0 returns as soon as the PR is open.
+
     Expects checkout_site_base to have put the checkout on publish/<slug>.
     """
     token = _get_gh_token(brand_cfg)
@@ -1034,14 +1036,20 @@ def git_push_site(site_path: Path, slug: str, brand_cfg: BrandConfig, dry_run: b
     )
     merge_note = ""
     if merge.returncode == 0:
-        print("  ℹ  Auto-merge enabled — waiting for the PR to merge…")
+        print("  ℹ  Auto-merge enabled.")
     else:
         # gh's own reason, whatever it is: the old fixed "not available on staging" text
         # printed for every failure and hid the real one. Not fatal by itself: an operator
         # can still merge by hand inside the wait window.
         reason = (merge.stderr.strip() or merge.stdout.strip() or f"exit {merge.returncode}")
         merge_note = f"auto-merge not enabled: {reason}"
-        print(f"  ⚠  {merge_note} — waiting for a manual merge…")
+        print(f"  ⚠  {merge_note} — merge manually.")
+
+    # workflow.merge_wait_seconds: 0 opts out of waiting, for a brand whose site repo needs
+    # a human approval that no run can sit through. The message claims only an open PR.
+    if float(brand_cfg.workflow.get("merge_wait_seconds", 600)) <= 0:
+        print(f"  ℹ  PR opened against {brand_cfg.site_base_branch}, NOT merged yet (merge_wait_seconds: 0).")
+        return
 
     # `--auto` exiting 0 means auto-merge was ENABLED, not that anything merged. Only the
     # PR reaching MERGED establishes the publish; anything else raises.

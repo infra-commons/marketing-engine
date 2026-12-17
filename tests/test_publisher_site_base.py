@@ -186,6 +186,15 @@ class TestMergeVerification:
             self._push(tmp_path)
         assert gh.polls == 1 and gh.clock[0] == 0
 
+    @pytest.mark.parametrize("merge_rc", [0, 1])
+    def test_zero_wait_returns_with_pr_open_and_claims_no_merge(self, gh, tmp_path, capsys, merge_rc):
+        gh.merge_rc, gh.merge_err = merge_rc, "auto-merge is not allowed\n"
+        publisher.git_push_site(tmp_path, SLUG, _cfg(merge_wait_seconds=0), dry_run=False)
+        out = capsys.readouterr().out
+        assert "NOT merged yet" in out
+        assert "PR merged" not in out
+        assert gh.polls == 0 and gh.clock[0] == 0
+
 
 class TestSiteBaseBranchConfig:
     def _brand(self, workflow):
