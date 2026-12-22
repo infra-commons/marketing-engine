@@ -16,7 +16,38 @@ so ``anthropic==0.49.0`` does not attach an ``X-Api-Key`` header (which Foundry 
 from __future__ import annotations
 
 import os
+import re
+from urllib.parse import urlsplit
+
 import anthropic
+
+# One DNS label (no dots) directly under the Azure AI Foundry services domain.
+_FOUNDRY_HOST_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.services\.ai\.azure\.com")
+
+
+def _is_foundry_base_url(base_url: str) -> bool:
+    """True only for ``https://<label>.services.ai.azure.com/anthropic`` exactly.
+
+    Parsed rather than suffix-matched, so a lookalike path
+    (``https://other.example/x.services.ai.azure.com/anthropic``) or userinfo
+    (``https://x.services.ai.azure.com@other.example/anthropic``) is rejected.
+    """
+    try:
+        parsed = urlsplit(base_url)
+        port = parsed.port
+    except ValueError:
+        return False
+    hostname = parsed.hostname or ""
+    return (
+        parsed.scheme == "https"
+        and _FOUNDRY_HOST_RE.fullmatch(hostname) is not None
+        and port is None
+        and parsed.username is None
+        and parsed.password is None
+        and not parsed.query
+        and not parsed.fragment
+        and parsed.path == "/anthropic"
+    )
 
 
 def resolve_anthropic_credential(api_key: str | None = None) -> str:
@@ -34,10 +65,7 @@ def build_anthropic_client(api_key: str) -> anthropic.Anthropic:
     """Instantiate an Anthropic client for direct API or Azure AI Foundry OIDC."""
     base_url = os.environ.get("ANTHROPIC_BASE_URL", "").strip().rstrip("/")
     if base_url:
-        if not (
-            base_url.startswith("https://")
-            and base_url.endswith(".services.ai.azure.com/anthropic")
-        ):
+        if not _is_foundry_base_url(base_url):
             raise ValueError(f"Unsupported ANTHROPIC_BASE_URL: {base_url!r}")
         saved_key = os.environ.pop("ANTHROPIC_API_KEY", None)
         try:
