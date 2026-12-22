@@ -60,3 +60,37 @@ def test_build_foundry_rejects_untrusted_base_url(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://evil.example.com/anthropic")
     with pytest.raises(ValueError, match="Unsupported ANTHROPIC_BASE_URL"):
         build_anthropic_client("jwt-token")
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        # lookalike: the Foundry suffix sits in the path of another host
+        "https://other.example/x.services.ai.azure.com/anthropic",
+        # userinfo: the Foundry host is the username, the real host is other.example
+        "https://x.services.ai.azure.com@other.example/anthropic",
+        "https://user:pw@x.services.ai.azure.com/anthropic",
+        # wrong path
+        "https://x.services.ai.azure.com/anthropic/extra",
+        "https://x.services.ai.azure.com/v1/anthropic",
+        # multi-label host under the Foundry domain
+        "https://a.b.services.ai.azure.com/anthropic",
+        "https://.services.ai.azure.com/anthropic",
+        # wrong scheme, port, query, fragment
+        "http://x.services.ai.azure.com/anthropic",
+        "https://x.services.ai.azure.com:8443/anthropic",
+        "https://x.services.ai.azure.com/anthropic?x=1",
+        "https://x.services.ai.azure.com/anthropic#frag",
+    ],
+)
+def test_build_foundry_rejects_non_foundry_urls(monkeypatch, base_url):
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", base_url)
+    monkeypatch.setattr("anthropic.Anthropic", lambda **kw: pytest.fail("client built"))
+    with pytest.raises(ValueError, match="Unsupported ANTHROPIC_BASE_URL"):
+        build_anthropic_client("jwt-token")
+
+
+def test_build_foundry_accepts_uppercase_host(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://My-Foundry.Services.AI.Azure.com/anthropic")
+    monkeypatch.setattr("anthropic.Anthropic", lambda **kw: "foundry-client")
+    assert build_anthropic_client("jwt-token") == "foundry-client"
